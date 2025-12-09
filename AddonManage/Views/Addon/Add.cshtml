@@ -1,0 +1,284 @@
+﻿@model AddonMasterModel
+@{
+    ViewData["Title"] = "Add Add-on";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
+
+<div class="container mt-4">
+
+    <h3 class="mb-3">Add / Edit Add-on</h3>
+
+    @if (TempData["msg"] != null)
+    {
+        <div class="alert alert-success">@TempData["msg"]</div>
+    }
+
+    @if (ViewBag.Error != null)
+    {
+        <div class="alert alert-danger">@ViewBag.Error</div>
+    }
+
+    <form asp-action="Add" method="post" id="addonForm">
+
+        <!-- ADDON TYPE -->
+        <div class="card p-3 mb-3 shadow-sm">
+            <h5>Add-on Type</h5>
+            <label><input type="radio" name="AddonType" value="G2" required /> Use G2 Car</label>&nbsp;&nbsp;
+            <label><input type="radio" name="AddonType" value="G" /> Use G Car</label>&nbsp;&nbsp;
+            <label><input type="radio" name="AddonType" value="Other" /> Other</label>
+        
+
+        <!-- SHORT TEXT & LOCATION -->
+        
+            <h5>Main Details</h5>
+
+            <div class="row">
+                <div class="col-md-4">
+                    <label>Short Text</label>
+                    <input type="text" class="form-control" name="ShortText" required />
+                </div>
+
+                <div class="col-md-4">
+                    <label>Select Location</label>
+                    <select class="form-control" name="LocationId" required>
+                        <option value="">-- Select --</option>
+                        @foreach (var loc in ViewBag.Locations)
+                        {
+                            <option value="@loc.Value">@loc.Text</option>
+                        }
+                    </select>
+                </div>
+            </div>
+        
+
+        <!-- ROAD TEST ENTRY SECTION -->
+        
+            <h5>Road Test Type</h5>
+
+            <div>
+                <label><input type="radio" name="RoadTestType" value="City" checked /> City Of Road Test</label>&nbsp;&nbsp;
+                <label><input type="radio" name="RoadTestType" value="Local" /> Local Test Center</label>
+            </div>
+
+            <div class="row mt-3">
+                <div class="col-md-4" id="cityDiv">
+                    <label>City of Road Test</label>
+                    <input type="text" class="form-control" id="city" />
+                </div>
+
+                <div class="col-md-4 d-none" id="localDiv">
+                    <label>Local Test Center</label>
+                    <input type="text" class="form-control" id="localCenter" />
+                </div>
+
+                <div class="col-md-2">
+                    <label>Price</label>
+                    <input type="number" class="form-control" id="price" min="0" />
+                </div>
+
+                <div class="col-md-2">
+                    <label>Instructor Share</label>
+                    <input type="number" class="form-control" id="instShare" min="0" />
+                </div>
+
+                <div class="col-md-2">
+                    <label>Location Share</label>
+                    <input type="number" class="form-control" id="locShare" min="0" />
+                </div>
+            </div>
+
+            <button type="button" id="btnAddRow" class="btn btn-primary mt-3">Add</button>
+            <button type="button" id="btnClear" class="btn btn-secondary mt-3">Clear</button>
+
+        </div>
+
+        <!-- TABLE OF ADDED ROWS -->
+        <div class="card p-3 mb-3 shadow-sm">
+            <h5>Test Center List</h5>
+
+            <table class="table table-bordered" id="detailTable">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>City</th>
+                        <th>Local Test Center</th>
+                        <th>Price</th>
+                        <th>Instructor Share</th>
+                        <th>Location Share</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+
+            <!-- This will store TestCenter JSON -->
+            <input type="hidden" name="DetailsJson" id="DetailsJson" />
+        </div>
+
+        <!-- PROGRAM LIST -->
+        <div class="card p-3 mb-3 shadow-sm">
+            <h5>Program List</h5>
+
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Program Name</th>
+                        <th>Select</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (int i = 0; i < Model.Programs.Count; i++)
+                    {
+                        <tr>
+                            <td>@(i + 1)</td>
+                            <td>@Model.Programs[i].ProgramName</td>
+                            <td>
+                                <input type="checkbox"
+                                       name="Programs[@i].IsSelected"
+                                       value="true"
+                                       @(Model.Programs[i].IsSelected ? "checked" : "") />
+
+                                <input type="hidden" name="Programs[@i].ProgramId" value="@Model.Programs[i].ProgramId" />
+                                <input type="hidden" name="Programs[@i].ProgramName" value="@Model.Programs[i].ProgramName" />
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <!-- DESCRIPTION -->
+        <div class="card p-3 mb-3 shadow-sm">
+            <label>Description</label>
+            <textarea class="form-control" name="DescriptionText"></textarea>
+        </div>
+
+        <button type="submit" class="btn btn-success">Save</button>
+        <a href="/Addon/Index" class="btn btn-danger">Cancel</a>
+
+    </form>
+</div>
+
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+<script>
+    let detailList = [];
+
+    // Toggle city/local
+    $("input[name='RoadTestType']").change(function () {
+        if ($(this).val() === "City") {
+            $("#cityDiv").removeClass("d-none");
+            $("#localDiv").addClass("d-none");
+        } else {
+            $("#localDiv").removeClass("d-none");
+            $("#cityDiv").addClass("d-none");
+        }
+    });
+
+    // ADD ROW
+    $("#btnAddRow").click(function () {
+
+        let type = $("input[name='RoadTestType']:checked").val();
+        let city = type === "City" ? $("#city").val() : "";
+        let local = type === "Local" ? $("#localCenter").val() : "";
+        let price = $("#price").val();
+        let inst = $("#instShare").val();
+        let loc = $("#locShare").val();
+
+        if (type === "City" && city === "") {
+            alert("City is required!");
+            return;
+        }
+        if (type === "Local" && local === "") {
+            alert("Local Test Center is required!");
+            return;
+        }
+        if (price === "" || inst === "" || loc === "") {
+            alert("Enter all numeric fields!");
+            return;
+        }
+
+        let row = {
+            CityOfRoadTest: city,
+            LocalTestCenter: local,
+            Price: price,
+            InstructorShare: inst,
+            LocationShare: loc
+        };
+
+        detailList.push(row);
+        renderTable();
+        updateHidden();
+        clearInputs();
+    });
+
+        function renderTable() {
+        let tbody = $("#detailTable tbody");
+        tbody.empty();
+
+        $.each(detailList, function (i, r) {
+            tbody.append(`
+                <tr>
+                    <td>${i + 1}</td>
+                    <td>${r.CityOfRoadTest}</td>
+                    <td>${r.LocalTestCenter}</td>
+                    <td>${r.Price}</td>
+                    <td>${r.InstructorShare}</td>
+                    <td>${r.LocationShare}</td>
+                    <td>
+                        <button class="btn btn-warning btn-sm" onclick="editRow(${i})">Edit</button>
+                        <button class="btn btn-danger btn-sm" onclick="deleteRow(${i})">Delete</button>
+                    </td>
+                </tr>
+            `);
+        });
+    }
+
+
+
+        function editRow(index) {
+        let row = detailList[index];
+
+        // Load into input fields
+        $("#city").val(row.CityOfRoadTest);
+        $("#localCenter").val(row.LocalTestCenter);
+        $("#price").val(row.Price);
+        $("#instShare").val(row.InstructorShare);
+        $("#locShare").val(row.LocationShare);
+
+        // Show correct UI type
+        if (row.CityOfRoadTest) {
+            $("input[name='RoadTestType'][value='City']").prop("checked", true).trigger("change");
+        } else {
+            $("input[name='RoadTestType'][value='Local']").prop("checked", true).trigger("change");
+        }
+
+        // Remove row so user can re-add updated row
+        detailList.splice(index, 1);
+        renderTable();
+    }
+
+
+    function deleteRow(i) {
+        detailList.splice(i, 1);
+        renderTable();
+        updateHidden();
+    }
+
+    function updateHidden() {
+        $("#DetailsJson").val(JSON.stringify(detailList));
+    }
+
+    function clearInputs() {
+        $("#city").val("");
+        $("#localCenter").val("");
+        $("#price").val("");
+        $("#instShare").val("");
+        $("#locShare").val("");
+    }
+
+    $("#btnClear").click(clearInputs);
+</script>
